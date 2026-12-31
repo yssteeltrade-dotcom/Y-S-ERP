@@ -1835,6 +1835,7 @@
             <div class="stat-solid-card blue"><div class="stat-solid-icon">💰</div><div class="stat-solid-value" id="tiBalance">0</div><div class="stat-solid-label">الرصيد المتبقي (الدخول − الخروج)</div><div style="font-size:11.5px; opacity:.9; margin-top:4px;" id="tiOpening"></div></div>
             <div class="stat-solid-card" style="background:#8b5cf6;"><div class="stat-solid-icon">🏷️</div><div class="stat-solid-value" id="tiTotDisc">0</div><div class="stat-solid-label">إجمالي الخصم</div><div style="font-size:11.5px; opacity:.9; margin-top:4px;" id="tiDiscSplit"></div></div>
             <div class="stat-solid-card" style="background:#0d9488;"><div class="stat-solid-icon">%</div><div class="stat-solid-value" id="tiTotTax">0</div><div class="stat-solid-label">إجمالي الضريبة</div><div style="font-size:11.5px; opacity:.9; margin-top:4px;" id="tiTaxSplit"></div></div>
+            <div class="stat-solid-card" style="background:#dc2626;"><div class="stat-solid-icon">🏛️</div><div class="stat-solid-value" id="tiNetTax">0</div><div class="stat-solid-label" id="tiNetTaxLbl">صافي الضريبة المستحقة</div><div style="font-size:11.5px; opacity:.9; margin-top:4px;">ضريبة الخروج (مبيعات) − ضريبة الدخول (مشتريات)</div></div>
           </div>
           <div class="toolbar">
             <select id="tiFilterType" onchange="renderTaxInv()">
@@ -1847,6 +1848,8 @@
             <input type="text" class="grow" id="tiSearch" placeholder="ابحث بالجهة أو رقم الفاتورة..." oninput="renderTaxInv()">
             <button class="btn btn-primary btn-sm" style="width:auto;" onclick="openTaxInvModal('in')">+ دخول</button>
             <button class="btn btn-ghost btn-sm" style="width:auto;" onclick="openTaxInvModal('out')">+ خروج</button>
+            <button class="btn btn-ghost btn-sm" style="width:auto;" onclick="exportTaxInvCsv()">⬇️ Excel</button>
+            <button class="btn btn-ghost btn-sm" style="width:auto;" onclick="printTaxInv()">🖨 طباعة / PDF</button>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -1866,6 +1869,7 @@
             <div class="tab-btn" data-rtab="inventory" onclick="switchRTab('inventory')">المخزون</div>
             <div class="tab-btn" data-rtab="customers" onclick="switchRTab('customers')">العملاء</div>
             <div class="tab-btn" data-rtab="suppliers" onclick="switchRTab('suppliers')">الموردون</div>
+            <div class="tab-btn" data-rtab="aging" onclick="switchRTab('aging')">أعمار الديون</div>
             <div class="tab-btn" data-rtab="tax" onclick="switchRTab('tax')">الضرائب</div>
             <div class="tab-btn" data-rtab="itemmove" onclick="switchRTab('itemmove')">حركة الأصناف</div>
             <div class="tab-btn" data-rtab="treasurymove" onclick="switchRTab('treasurymove')">حركة الخزينة</div>
@@ -1923,6 +1927,14 @@
 
           <!-- Customers report -->
           <div id="rtab-customers" style="display:none;"><div id="customersReportBox"></div></div>
+
+          <!-- Aging report -->
+          <div id="rtab-aging" style="display:none;">
+            <div class="filter-row">
+              <div class="field"><label>النوع</label><select id="agingKind" onchange="renderAgingReport()"><option value="customers">ديون العملاء (لنا)</option><option value="suppliers">مستحقات الموردين (علينا)</option></select></div>
+            </div>
+            <div id="agingReportBox"></div>
+          </div>
 
           <!-- Suppliers report -->
           <div id="rtab-suppliers" style="display:none;"><div id="suppliersReportBox"></div></div>
@@ -2042,6 +2054,11 @@
                   <span><input type="number" id="saleVat" value="14" min="0" oninput="renderCartTable()"> % </span>
                 </div>
                 <div class="summary-line total"><span>الإجمالي النهائي</span><b id="sumTotal">0.00</b></div>
+
+                <label style="display:flex; align-items:center; gap:8px; margin:12px 0 2px; padding:10px 12px; border:1px dashed var(--border); border-radius:8px; cursor:pointer; font-size:13px;">
+                  <input type="checkbox" id="saleIsTax" style="width:auto; margin:0;">
+                  <span>🧾 فاتورة ضريبية <span style="color:var(--muted); font-size:11.5px;">(تتسجل تلقائي كـ "خروج" في صفحة الفواتير الضريبية — لو مش مفعّلة تبقى فاتورة بيع عادية)</span></span>
+                </label>
 
                 <button class="btn btn-primary" style="width:100%; margin-top:10px;" onclick="saveSalesInvoice(this)">حفظ وتأكيد الفاتورة</button>
               </div>
@@ -2232,6 +2249,11 @@
                   <span><input type="number" id="purchaseVat" value="14" min="0" oninput="renderPurchaseCartTable()"> % </span>
                 </div>
                 <div class="summary-line total"><span>الإجمالي النهائي</span><b id="psumTotal">0.00</b></div>
+
+                <label style="display:flex; align-items:center; gap:8px; margin:12px 0 2px; padding:10px 12px; border:1px dashed var(--border); border-radius:8px; cursor:pointer; font-size:13px;">
+                  <input type="checkbox" id="purchaseIsTax" style="width:auto; margin:0;">
+                  <span>🧾 فاتورة ضريبية <span style="color:var(--muted); font-size:11.5px;">(تتسجل تلقائي كـ "دخول" في صفحة الفواتير الضريبية — لو مش مفعّلة تبقى فاتورة شراء عادية)</span></span>
+                </label>
 
                 <button class="btn btn-primary" style="width:100%; margin-top:10px;" onclick="savePurchaseInvoice(this)">حفظ وتأكيد الفاتورة</button>
               </div>
@@ -4225,7 +4247,7 @@ function startDashboardListeners(){
       snap.forEach(doc => {
         const d = doc.data();
         const due = d.dueDate && d.dueDate.toDate ? d.dueDate.toDate() : new Date(d.dueDate || 0);
-        if(d.status !== 'pending' || due < now || due > in7) return;
+        if(d.status !== 'pending' || due > in7) return;
         if(scopeWarehouseId && d.type === 'incoming' && d.partyId){
           const cust = allCustomers.find(x => x.id === d.partyId);
           if(cust && cust.warehouseId && cust.warehouseId !== scopeWarehouseId) return;
@@ -4233,7 +4255,8 @@ function startDashboardListeners(){
         dueSoon.push(d);
       });
       document.getElementById('qsChecks').textContent = dueSoon.length;
-      updateAlerts({ checksDue: dueSoon.length });
+      dueSoon.sort((a,b) => (a.dueDate&&a.dueDate.toMillis?a.dueDate.toMillis():0) - (b.dueDate&&b.dueDate.toMillis?b.dueDate.toMillis():0));
+      updateAlerts({ checksDue: dueSoon.length, checksList: dueSoon.slice(0, 15).map(c => ({ type:c.type, party:c.partyName||'', number:c.checkNumber||'', amount:c.amount||0, due:(c.dueDate&&c.dueDate.toDate?c.dueDate.toDate():new Date(c.dueDate||0)) })) });
     }, () => {})
   );
 
@@ -4318,7 +4341,7 @@ async function recomputeMonthlyNetProfit(){
   }
 }
 
-let alertsState = { lowStock: [], checksDue: 0, invoicesDue: [] };
+let alertsState = { lowStock: [], checksDue: 0, checksList: [], invoicesDue: [] };
 let lastCreditInvoicesRaw = [];
 
 /* بيعيد حساب قائمة الفواتير الآجلة المستحقة (قريبًا أو متأخرة) من آخر نسخة محفوظة من فواتير البيع
@@ -4352,8 +4375,17 @@ function updateAlerts(partial){
 
   // باقي التنبيهات (شيكات مستحقة، فواتير مستحقة...) — في جرس التنبيهات العادي (🔔)
   const otherRows = [];
-  if(alertsState.checksDue > 0){
-    otherRows.push(`<div class="alert-row"><span class="dot" style="background:var(--amber)"></span> يوجد <b>${alertsState.checksDue}</b> شيك مستحق خلال 7 أيام</div>`);
+  (alertsState.checksList || []).forEach(c => {
+    const days = Math.ceil((c.due - new Date()) / 86400000);
+    const overdue = days < 0;
+    const when = overdue ? 'متأخر ' + Math.abs(days) + ' يوم' : (days <= 0 ? 'يستحق اليوم' : 'خلال ' + days + ' يوم');
+    otherRows.push(`<div class="alert-row" style="cursor:pointer;" onclick="goPage('treasury'); switchTTab('checks')">
+      <span class="dot" style="background:${overdue ? 'var(--red)' : 'var(--amber)'}"></span>
+      🧾 شيك ${c.type === 'incoming' ? 'وارد' : 'صادر'} ${escapeHtml(c.number)} — ${escapeHtml(c.party || '—')} (${fmt(c.amount)} ج) — <b style="color:${overdue ? 'var(--red)' : 'inherit'}">${when}</b>
+    </div>`);
+  });
+  if(alertsState.checksDue > (alertsState.checksList || []).length){
+    otherRows.push(`<div class="alert-row"><span class="dot" style="background:var(--amber)"></span> و <b>${alertsState.checksDue - alertsState.checksList.length}</b> شيك تاني مستحق</div>`);
   }
   alertsState.invoicesDue.forEach(inv => {
     const isOverdue = inv.dueDate < new Date().toISOString().slice(0,10);
@@ -9682,7 +9714,7 @@ function renderCartTable(){
     }
   }
 
-  return { subtotal, discountAmt, vatAmt, grandTotal };
+  return { subtotal, discountAmt, vatRate, vatAmt, grandTotal };
 }
 
 /* بيرجع رقم الفاتورة اللي المستخدم كتبه يدوي (لو كتب حاجة في خانة رقم الفاتورة)، أو بيولّد رقم
@@ -9793,6 +9825,8 @@ async function saveSalesInvoiceInner(){
     warehouseId, warehouseName: warehouse ? warehouse.name : '',
     items: cart.map(c => ({ itemId:c.itemId, name:c.name, unit:c.unit, qty:c.qty, price:c.price, total: c.qty*c.price, returnedQty: 0, isManual: c.isManual || false, sellBy: c.sellBy || null, baseUnitType: c.baseUnitType || null, weight: c.weight != null ? c.weight : null, count: c.count != null ? c.count : null, pricePerWeight: c.pricePerWeight != null ? c.pricePerWeight : null, noPrice: c.noPrice || false })),
     subtotal: totals.subtotal, discount: totals.discountAmt, vat: totals.vatAmt, total: totals.grandTotal,
+    isTaxInvoice: !!(document.getElementById('saleIsTax') && document.getElementById('saleIsTax').checked),
+    vatRate: totals.vatRate || 0,
     paymentType, accountType, accountId,
     dueDate: paymentType === 'credit' ? (() => {
       const days = parseInt(document.getElementById('saleDueDays').value, 10) || 0;
@@ -9850,6 +9884,7 @@ async function saveSalesInvoiceInner(){
     }
   }
   cart = [];
+  if(document.getElementById('saleIsTax')) document.getElementById('saleIsTax').checked = false;
   document.getElementById('saleDiscount').value = 0;
   document.getElementById('saleDueDays').value = 30;
   document.getElementById('saleInvoiceNumberInput').value = '';
@@ -9989,7 +10024,7 @@ function renderSalesInvoicesTable(){
     const dt = inv.date && inv.date.toDate ? inv.date.toDate() : new Date();
     const statusMap = { confirmed:'<span class="badge ok">مؤكدة</span>', returned:'<span class="badge warn">مرتجعة بالكامل</span>', partially_returned:'<span class="badge warn">مرتجعة جزئيًا</span>' };
     return `<tr id="row-sale-${inv.id}">
-      <td><b>#${inv.number}</b></td>
+      <td><b>#${inv.number}</b>${inv.isTaxInvoice ? ' <span class="badge ok" title="مرحّلة لصفحة الفواتير الضريبية">ضريبية</span>' : ''}</td>
       <td>${dt.toLocaleDateString('ar-EG-u-nu-latn')}</td>
       <td>${escapeHtml(inv.customerName)}</td>
       <td>${escapeHtml(inv.warehouseName || '—')}</td>
@@ -9999,6 +10034,7 @@ function renderSalesInvoicesTable(){
       <td>
         <span class="btn-icon" title="تفاصيل الأصناف" onclick="toggleInvoiceRowDetails('sale-${inv.id}')">👁</span>
         <span class="btn-icon" title="طباعة" onclick="printInvoice('${inv.id}')">🖨</span>
+        <span class="btn-icon" title="${inv.isTaxInvoice ? 'إلغاء الترحيل للفواتير الضريبية' : 'ترحيل للفواتير الضريبية'}" style="${inv.isTaxInvoice ? 'background:var(--accent); color:#fff;' : ''}" onclick="toggleSaleTaxFlag('${inv.id}')">%</span>
         <span class="btn-icon" title="معاينة الفاتورة الإلكترونية (ETA) — مسوّدة" onclick="previewEtaInvoice('${inv.id}')">🧾</span>
         <span class="btn-icon" title="إرسال واتساب للعميل" onclick="sendInvoiceWhatsApp('${inv.id}')">📱</span>
         ${inv.paymentType === 'credit' && !inv.collected ? `<span class="btn-icon" title="تعليم كمُحصّلة" onclick="markInvoiceCollected('${inv.id}')">✅</span>` : ''}
@@ -10328,7 +10364,8 @@ async function requestEditInvoice(type, id){
     document.getElementById('salePaymentType').value = inv.paymentType;
     document.getElementById('saleDiscount').value = inv.discount;
     document.getElementById('saleDiscountType').value = inv.discountType || 'amt';
-    document.getElementById('saleVat').value = inv.vat || 0;
+    { const base = (inv.subtotal||0) - (inv.discount||0); document.getElementById('saleVat').value = inv.vatRate != null ? inv.vatRate : (base > 0 ? Math.round((inv.vat||0)/base*10000)/100 : 0); }
+    if(document.getElementById('saleIsTax')) document.getElementById('saleIsTax').checked = !!inv.isTaxInvoice;
     togglePaymentAccount();
     if(inv.accountId) document.getElementById('salePaymentAccount').value = inv.accountType + ':' + inv.accountId;
     renderCartTable();
@@ -10341,7 +10378,8 @@ async function requestEditInvoice(type, id){
     document.getElementById('purchasePaymentType').value = inv.paymentType;
     document.getElementById('purchaseDiscount').value = inv.discount;
     document.getElementById('purchaseDiscountType').value = inv.discountType || 'amt';
-    document.getElementById('purchaseVat').value = inv.vat || 0;
+    { const base = (inv.subtotal||0) - (inv.discount||0); document.getElementById('purchaseVat').value = inv.vatRate != null ? inv.vatRate : (base > 0 ? Math.round((inv.vat||0)/base*10000)/100 : 0); }
+    if(document.getElementById('purchaseIsTax')) document.getElementById('purchaseIsTax').checked = !!inv.isTaxInvoice;
     togglePurchasePaymentAccount();
     if(inv.accountId) document.getElementById('purchasePaymentAccount').value = inv.accountType + ':' + inv.accountId;
     renderPurchaseCartTable();
@@ -12101,7 +12139,7 @@ function renderPurchaseCartTable(){
   const alsoSellChk = document.getElementById('purchaseAlsoSell');
   if(alsoSellChk && alsoSellChk.checked) renderPurchaseAlsoSellBox();
 
-  return { subtotal, discountAmt, vatAmt, grandTotal };
+  return { subtotal, discountAmt, vatRate, vatAmt, grandTotal };
 }
 
 /* ---------- شراء وبيع فوري (تسجيل فاتورة بيع مرتبطة بفاتورة الشراء) ---------- */
@@ -12293,6 +12331,8 @@ async function savePurchaseInvoiceInner(){
     warehouseId, warehouseName: warehouse ? warehouse.name : '',
     items: pcart.map(c => ({ itemId:c.itemId, name:c.name, unit:c.unit, qty:c.qty, price:c.price, total: c.qty*c.price, returnedQty: 0, isManual: c.isManual || false, buyBy: c.buyBy || null, baseUnitType: c.baseUnitType || null, weight: c.weight != null ? c.weight : null, count: c.count != null ? c.count : null, pricePerWeight: c.pricePerWeight != null ? c.pricePerWeight : null })),
     subtotal: totals.subtotal, discount: totals.discountAmt, vat: totals.vatAmt, total: totals.grandTotal,
+    isTaxInvoice: !!(document.getElementById('purchaseIsTax') && document.getElementById('purchaseIsTax').checked),
+    vatRate: totals.vatRate || 0,
     paymentType, accountType, accountId, status: 'confirmed',
     createdAt: firebase.firestore.FieldValue.serverTimestamp(),
   };
@@ -12370,6 +12410,7 @@ async function savePurchaseInvoiceInner(){
     }
   }
   pcart = [];
+  if(document.getElementById('purchaseIsTax')) document.getElementById('purchaseIsTax').checked = false;
   document.getElementById('purchaseDiscount').value = 0;
   document.getElementById('purchaseInvoiceNumberInput').value = '';
   document.getElementById('purchaseAlsoSell').checked = false;
@@ -12402,7 +12443,7 @@ function renderPurchaseInvoicesTable(){
     const dt = inv.date && inv.date.toDate ? inv.date.toDate() : new Date();
     const statusMap = { confirmed:'<span class="badge ok">مؤكدة</span>', returned:'<span class="badge warn">مرتجعة بالكامل</span>', partially_returned:'<span class="badge warn">مرتجعة جزئيًا</span>' };
     return `<tr id="row-purchase-${inv.id}">
-      <td><b>#${inv.number}</b></td>
+      <td><b>#${inv.number}</b>${inv.isTaxInvoice ? ' <span class="badge ok" title="مرحّلة لصفحة الفواتير الضريبية">ضريبية</span>' : ''}</td>
       <td>${dt.toLocaleDateString('ar-EG-u-nu-latn')}</td>
       <td>${escapeHtml(inv.supplierName)}</td>
       <td>${escapeHtml(inv.warehouseName || '—')}</td>
@@ -12412,6 +12453,7 @@ function renderPurchaseInvoicesTable(){
       <td>
         <span class="btn-icon" title="تفاصيل الأصناف" onclick="toggleInvoiceRowDetails('purchase-${inv.id}')">👁</span>
         <span class="btn-icon" onclick="printPurchaseInvoice('${inv.id}')">🖨</span>
+        <span class="btn-icon" title="${inv.isTaxInvoice ? 'إلغاء الترحيل للفواتير الضريبية' : 'ترحيل للفواتير الضريبية'}" style="${inv.isTaxInvoice ? 'background:var(--accent); color:#fff;' : ''}" onclick="togglePurchaseTaxFlag('${inv.id}')">%</span>
         ${invoiceActionIcons('purchase', inv.id)}
       </td>
     </tr>
@@ -13773,7 +13815,7 @@ function loadReportsPage(){
 
 function switchRTab(tab){
   document.querySelectorAll('.tab-btn[data-rtab]').forEach(el => el.classList.toggle('active', el.dataset.rtab === tab));
-  ['profit','sales','purchases','inventory','customers','suppliers','tax','itemmove','treasurymove','bankmove'].forEach(t => {
+  ['profit','sales','purchases','inventory','customers','suppliers','aging','tax','itemmove','treasurymove','bankmove'].forEach(t => {
     document.getElementById('rtab-' + t).style.display = t === tab ? 'block' : 'none';
   });
   if(tab === 'profit') renderProfitReport();
@@ -13782,6 +13824,7 @@ function switchRTab(tab){
   if(tab === 'inventory') renderInventoryReport();
   if(tab === 'customers') renderCustomersReport();
   if(tab === 'suppliers') renderSuppliersReport();
+  if(tab === 'aging') renderAgingReport();
   if(tab === 'tax') renderTaxReport();
   if(tab === 'treasurymove') renderTreasuryMovementReport();
   if(tab === 'bankmove') renderBankMovementReport();
@@ -13794,6 +13837,7 @@ const REPORT_TAB_INFO = {
   inventory:    { label: 'تقرير المخزون',      box: 'inventoryReportBox' },
   customers:    { label: 'تقرير العملاء',      box: 'customersReportBox' },
   suppliers:    { label: 'تقرير الموردين',     box: 'suppliersReportBox' },
+  aging:        { label: 'أعمار الديون',       box: 'agingReportBox' },
   tax:          { label: 'تقرير الضرائب',      box: 'taxReportBox' },
   itemmove:     { label: 'تقرير حركة الأصناف', box: 'itemMoveReportBox' },
   treasurymove: { label: 'تقرير حركة الخزينة', box: 'treasuryMoveReportBox' },
@@ -14084,6 +14128,47 @@ function renderInventoryReport(){
 }
 
 /* ---------- Customers / suppliers reports ---------- */
+/* أعمار الديون: لكل عميل/مورد رصيده الحالي موزّع على أعمار الفواتير الآجلة (FIFO عكسي):
+   الرصيد المدين بيتغطّى بأحدث الفواتير الآجلة الأول، وأي زيادة عن الفواتير (رصيد افتتاحي) بتتحسب أقدم من 90 يوم */
+async function renderAgingReport(){
+  const box = document.getElementById('agingReportBox'); if(!box) return;
+  const kind = document.getElementById('agingKind').value;
+  box.innerHTML = '<div style="color:var(--muted); padding:14px;">جاري الحساب...</div>';
+  ensurePartiesLoaded();
+  const parties = kind === 'customers' ? allCustomers : allSuppliers;
+  const coll = kind === 'customers' ? 'salesInvoices' : 'purchaseInvoices';
+  const idKey = kind === 'customers' ? 'customerId' : 'supplierId';
+  let snap;
+  try{ snap = await db.collection(coll).where('paymentType','==','credit').get(); }
+  catch(e){ box.innerHTML = '<div style="color:var(--red); padding:14px;">تعذر تحميل الفواتير: ' + escapeHtml(e.message||String(e)) + '</div>'; return; }
+  const byParty = {};
+  snap.forEach(d => { const x = d.data(); if(x.status === 'returned' || x.status === 'pending_approval' || !x[idKey]) return; (byParty[x[idKey]] = byParty[x[idKey]] || []).push(x); });
+  const now = Date.now(), DAY = 86400000;
+  const buckets = ['0-30','31-60','61-90','أكتر من 90'];
+  const rows = []; const tot = [0,0,0,0];
+  parties.forEach(p => {
+    let bal = p.balance || 0; if(bal <= 0.005) return;
+    const invs = (byParty[p.id] || []).map(x => ({ t: x.date && x.date.toMillis ? x.date.toMillis() : now, total: x.total || 0 })).sort((a,b) => b.t - a.t);
+    const b = [0,0,0,0]; let left = bal;
+    for(const inv of invs){
+      if(left <= 0) break;
+      const take = Math.min(left, inv.total); left -= take;
+      const age = Math.floor((now - inv.t) / DAY);
+      b[age <= 30 ? 0 : age <= 60 ? 1 : age <= 90 ? 2 : 3] += take;
+    }
+    if(left > 0.005) b[3] += left;
+    b.forEach((v,i) => tot[i] += v);
+    rows.push({ name: p.name, bal, b });
+  });
+  rows.sort((a,b) => b.b[3] - a.b[3] || b.bal - a.bal);
+  const label = kind === 'customers' ? 'العميل' : 'المورد';
+  box.innerHTML = rows.length ? `<div class="table-wrap"><table class="data-table">
+    <thead><tr><th>${label}</th><th>إجمالي الرصيد</th>${buckets.map(x => `<th>${x} يوم</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r => `<tr><td>${escapeHtml(r.name)}</td><td><b>${fmt(r.bal)}</b></td>${r.b.map((v,i) => `<td style="${i === 3 && v > 0 ? 'color:var(--red); font-weight:700;' : ''}">${v > 0.005 ? fmt(v) : '—'}</td>`).join('')}</tr>`).join('')}</tbody>
+    <tfoot><tr style="font-weight:700; background:var(--input-bg);"><td>الإجمالي</td><td>${fmt(tot.reduce((a,b)=>a+b,0))}</td>${tot.map(v => `<td>${fmt(v)}</td>`).join('')}</tr></tfoot>
+  </table></div>` : '<div class="empty-state">لا توجد أرصدة مستحقة 🎉</div>';
+}
+
 function renderCustomersReport(){
   const box = document.getElementById('customersReportBox');
   if(!box) return;
@@ -15766,12 +15851,52 @@ function startRemindersBadgeListener(){
   unsubscribers.push(unsub);
 }
 
+
+function taxExportRows(){
+  const E = window._taxExport; if(!E || !E.rows.length){ showToast('مفيش سجلات للتصدير'); return null; }
+  return E;
+}
+function exportTaxInvCsv(){
+  const E = taxExportRows(); if(!E) return;
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g,'""') + '"';
+  const n = v => (Math.round((v||0)*100)/100).toFixed(2);
+  const lines = [['التاريخ','النوع','المرجع','الجهة','القيمة','الخصم','الضريبة','الإجمالي','الرصيد المتبقي']];
+  E.rows.forEach(x => lines.push([taxInvDateStr(taxInvDate(x)), x.type === 'in' ? 'دخول' : 'خروج', x.number||'', (x.party||'') + (x.src ? ' (' + TAX_SRC_LABEL[x.src] + ')' : ''), n(x.gross), n(x.discount), n(x.tax), n(x.total), n(E.runById[x.id])]));
+  lines.push([]);
+  lines.push(['','','','إجمالي الدخول',n(E.S.inG),n(E.S.inD),n(E.S.inX),n(E.S.inT),'']);
+  lines.push(['','','','إجمالي الخروج',n(E.S.outG),n(E.S.outD),n(E.S.outX),n(E.S.outT),'']);
+  lines.push(['','','','الرصيد المتبقي','','','',n(E.opening + E.S.inT - E.S.outT),'']);
+  lines.push(['','','','صافي الضريبة (خروج − دخول)','','',n(E.S.outX - E.S.inX),'','']);
+  const csv = '\ufeff' + lines.map(r => r.map(q).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
+  a.download = 'الفواتير-الضريبية-' + taxInvDateStr(new Date()) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function printTaxInv(){
+  const E = taxExportRows(); if(!E) return;
+  const f = v => fmt(v);
+  const rows = E.rows.map(x => `<tr><td>${taxInvDate(x).toLocaleDateString('ar-EG-u-nu-latn')}</td><td>${x.type==='in'?'دخول':'خروج'}</td><td>${escapeHtml(x.number||'')}</td><td>${escapeHtml(x.party||'')}${x.src?' ('+TAX_SRC_LABEL[x.src]+')':''}</td><td>${f(x.gross)}</td><td>${f(x.discount)}</td><td>${f(x.tax)}</td><td>${f(x.total)}</td><td>${f(E.runById[x.id])}</td></tr>`).join('');
+  const w = window.open('', '_blank'); if(!w){ showToast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
+  w.document.write(`<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشف الفواتير الضريبية</title><style>body{font-family:Tahoma,Arial,sans-serif;padding:18px;font-size:12px}h2{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #999;padding:5px 7px;text-align:right}th{background:#eee}.s td{font-weight:bold;background:#f6f6f6}</style></head><body>
+  <h2>كشف الفواتير الضريبية</h2><div>${E.from||E.to ? 'الفترة: ' + (E.from||'—') + ' إلى ' + (E.to||'—') : 'كل الفترات'}</div>
+  <table><thead><tr><th>التاريخ</th><th>النوع</th><th>المرجع</th><th>الجهة</th><th>القيمة</th><th>الخصم</th><th>الضريبة</th><th>الإجمالي</th><th>الرصيد</th></tr></thead><tbody>${rows}
+  <tr class="s"><td colspan="4">إجمالي الدخول</td><td>${f(E.S.inG)}</td><td>${f(E.S.inD)}</td><td>${f(E.S.inX)}</td><td>${f(E.S.inT)}</td><td></td></tr>
+  <tr class="s"><td colspan="4">إجمالي الخروج</td><td>${f(E.S.outG)}</td><td>${f(E.S.outD)}</td><td>${f(E.S.outX)}</td><td>${f(E.S.outT)}</td><td></td></tr>
+  <tr class="s"><td colspan="7">الرصيد المتبقي (دخول − خروج)</td><td colspan="2">${f(E.opening + E.S.inT - E.S.outT)}</td></tr>
+  <tr class="s"><td colspan="7">صافي الضريبة (خروج − دخول)</td><td colspan="2">${f(E.S.outX - E.S.inX)}</td></tr></tbody></table>
+  <script>window.onload=function(){window.print()}<\/script></body></html>`);
+  w.document.close();
+}
+
 /* =========================================================
    الفواتير الضريبية — دخول وخروج
    taxInvoices/{id}: {type:'in'|'out', date, number, party, gross, discount, rate, tax, total, note, createdAt}
    total = (gross - discount) + tax ، والرصيد المتبقي = إجمالي الدخول - إجمالي الخروج
    ========================================================= */
 let allTaxInv = [];
+let taxPurInv = [], taxSalesRet = [], taxPurRet = [];
+let taxSalesInv = []; // فواتير بيع معلّمة ضريبية (قراءة فقط هنا)
 let taxInvListenerStarted = false;
 const r2 = n => Math.round((+n || 0) * 100) / 100;
 
@@ -15782,10 +15907,58 @@ function loadTaxInvPage(){
       allTaxInv = []; snap.forEach(d => allTaxInv.push({ id:d.id, ...d.data() }));
       renderTaxInv();
     }, err => showLoadError('الفواتير الضريبية', err));
+    db.collection('salesInvoices').where('isTaxInvoice','==',true).onSnapshot(snap => {
+      taxSalesInv = []; snap.forEach(d => taxSalesInv.push({ id:d.id, ...d.data() }));
+      renderTaxInv();
+    }, err => showLoadError('الفواتير الضريبية (المبيعات)', err));
+    db.collection('purchaseInvoices').where('isTaxInvoice','==',true).onSnapshot(snap => {
+      taxPurInv = []; snap.forEach(d => taxPurInv.push({ id:d.id, ...d.data() }));
+      renderTaxInv();
+    }, err => showLoadError('الفواتير الضريبية (المشتريات)', err));
+    db.collection('salesReturns').onSnapshot(snap => { taxSalesRet = []; snap.forEach(d => taxSalesRet.push({ id:d.id, ...d.data() })); renderTaxInv(); }, () => {});
+    db.collection('purchaseReturns').onSnapshot(snap => { taxPurRet = []; snap.forEach(d => taxPurRet.push({ id:d.id, ...d.data() })); renderTaxInv(); }, () => {});
   }
   renderTaxInv();
 }
-function taxInvDate(x){ return x.date && x.date.toDate ? x.date.toDate() : new Date(x.date); }
+function taxInvDate(x){ return x.date && x.date.toDate ? x.date.toDate() : (x.date ? new Date(x.date) : new Date()); }
+/* السجلات المعروضة = تسجيل يدوي + فواتير البيع الضريبية المؤكدة (بتتحوّل لسطر خروج) */
+function taxInvAll(){
+  const fromSales = taxSalesInv.filter(i => i.status !== 'pending_approval').map(i => ({
+    id: 's_' + i.id, src: 'sale', type: 'out', date: i.date, number: '#' + i.number, party: i.customerName || 'عميل نقدي',
+    gross: i.subtotal || 0, discount: i.discount || 0, tax: i.vat || 0, total: i.total || 0,
+  }));
+  const fromPur = taxPurInv.filter(i => i.status !== 'pending_approval').map(i => ({
+    id: 'p_' + i.id, src: 'pur', type: 'in', date: i.date, number: '#' + i.number, party: i.supplierName || 'مورد نقدي',
+    gross: i.subtotal || 0, discount: i.discount || 0, tax: i.vat || 0, total: i.total || 0,
+  }));
+  // المرتجعات: سطر بالسالب (قيمة المرتجع + حصتها من الضريبة بنفس نسبة ضريبة الفاتورة الأصلية)
+  const retRows = (rets, invs, src, type, partyKey, label) => rets.map(r => {
+    const inv = invs.find(i => i.id === r.invoiceId); if(!inv) return null;
+    const base = (inv.subtotal||0) - (inv.discount||0); const rate = base > 0 ? (inv.vat||0) / base : 0;
+    const net = r.total || 0, tx = r2(net * rate);
+    return { id: src + '_' + r.id, src, type, date: r.date, number: label + ' #' + (r.invoiceNumber || inv.number), party: inv[partyKey] || '—', gross: -net, discount: 0, tax: -tx, total: -(net + tx) };
+  }).filter(Boolean);
+  return allTaxInv.concat(fromSales, fromPur,
+    retRows(taxSalesRet, taxSalesInv, 'sale-ret', 'out', 'customerName', 'مرتجع بيع'),
+    retRows(taxPurRet, taxPurInv, 'pur-ret', 'in', 'supplierName', 'مرتجع شراء'));
+}
+const TAX_SRC_LABEL = { sale:'فاتورة بيع', pur:'فاتورة شراء', 'sale-ret':'مرتجع بيع', 'pur-ret':'مرتجع شراء' };
+async function togglePurchaseTaxFlag(id){
+  if(!hasPermission('purchases','edit')){ showToast('ليس لديك صلاحية التعديل'); return; }
+  const inv = allPurchaseInvoices.find(x => x.id === id); if(!inv) return;
+  const now = !inv.isTaxInvoice;
+  await db.collection('purchaseInvoices').doc(id).update({ isTaxInvoice: now });
+  await logAction('purchases', now ? 'ترحيل فاتورة شراء للضريبية' : 'إلغاء ترحيل فاتورة شراء للضريبية', '#' + inv.number);
+  showToast(now ? 'اترحّلت للفواتير الضريبية' : 'اتشالت من الفواتير الضريبية');
+}
+async function toggleSaleTaxFlag(id){
+  if(!hasPermission('sales','edit')){ showToast('ليس لديك صلاحية التعديل'); return; }
+  const inv = allSalesInvoices.find(x => x.id === id); if(!inv) return;
+  const now = !inv.isTaxInvoice;
+  await db.collection('salesInvoices').doc(id).update({ isTaxInvoice: now });
+  await logAction('sales', now ? 'ترحيل فاتورة للضريبية' : 'إلغاء ترحيل فاتورة للضريبية', '#' + inv.number);
+  showToast(now ? 'اترحّلت للفواتير الضريبية' : 'اتشالت من الفواتير الضريبية');
+}
 function taxInvDateStr(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 
 function calcTaxInvForm(){
@@ -15872,7 +16045,7 @@ function renderTaxInv(){
   const fromS = document.getElementById('tiFrom').value, toS = document.getElementById('tiTo').value;
   const q = (document.getElementById('tiSearch').value || '').trim().toLowerCase();
   const from = fromS ? new Date(fromS + 'T00:00:00') : null, to = toS ? new Date(toS + 'T23:59:59') : null;
-  const sorted = allTaxInv.slice().sort((a,b) => taxInvDate(a) - taxInvDate(b));
+  const sorted = taxInvAll().sort((a,b) => taxInvDate(a) - taxInvDate(b));
   const sign = x => x.type === 'in' ? 1 : -1;
   // رصيد افتتاحي = صافي ما قبل تاريخ "من"
   let opening = 0;
@@ -15896,18 +16069,21 @@ function renderTaxInv(){
   set('tiBalance', fmt(opening + S.inT - S.outT));
   set('tiOpening', from ? 'رصيد سابق قبل الفترة: ' + fmt(opening) : '');
   set('tiTotDisc', fmt(S.inD + S.outD)); set('tiDiscSplit', 'دخول ' + fmt(S.inD) + ' | خروج ' + fmt(S.outD));
-  set('tiTotTax', fmt(S.inX + S.outX)); set('tiTaxSplit', 'دخول ' + fmt(S.inX) + ' | خروج ' + fmt(S.outX) + ' | الصافي ' + fmt(S.inX - S.outX));
+  set('tiTotTax', fmt(S.inX + S.outX)); set('tiTaxSplit', 'دخول ' + fmt(S.inX) + ' | خروج ' + fmt(S.outX));
+  const netTax = S.outX - S.inX;
+  set('tiNetTax', fmt(Math.abs(netTax))); set('tiNetTaxLbl', netTax >= 0 ? 'صافي الضريبة المستحق سداده' : 'صافي الضريبة (رصيد لصالحك)');
+  window._taxExport = { rows, S, opening, from: fromS, to: toS, runById };
 
   const canEdit = hasPermission('taxinv','edit'), canDel = hasPermission('taxinv','delete');
   body.innerHTML = rows.map(x => `<tr>
     <td>${taxInvDate(x).toLocaleDateString('ar-EG-u-nu-latn')}</td>
     <td>${x.type === 'in' ? '<span class="badge ok">دخول</span>' : '<span class="badge warn">خروج</span>'}</td>
     <td>${escapeHtml(x.number || '—')}</td>
-    <td>${escapeHtml(x.party || '—')}</td>
+    <td>${escapeHtml(x.party || '—')}${x.src ? ' <span class="badge" style="font-size:10.5px;">' + TAX_SRC_LABEL[x.src] + '</span>' : ''}</td>
     <td>${fmt(x.gross)}</td><td>${fmt(x.discount)}</td><td>${fmt(x.tax)}</td>
     <td style="font-weight:600;">${fmt(x.total)}</td>
     <td style="font-weight:700; color:${(runById[x.id]||0) < 0 ? 'var(--red)' : 'var(--text)'};">${fmt(runById[x.id])}</td>
-    <td style="display:flex; gap:6px;">${canEdit ? `<span class="btn-icon" title="تعديل" onclick="openEditTaxInv('${x.id}')">✏️</span>` : ''}${canDel ? `<span class="btn-icon danger" title="حذف" onclick="deleteTaxInv('${x.id}')">🗑</span>` : ''}</td>
+    <td style="display:flex; gap:6px;">${x.src ? '<span style="font-size:11px; color:var(--muted);">تلقائي</span>' : ''}${!x.src && canEdit ? `<span class="btn-icon" title="تعديل" onclick="openEditTaxInv('${x.id}')">✏️</span>` : ''}${!x.src && canDel ? `<span class="btn-icon danger" title="حذف" onclick="deleteTaxInv('${x.id}')">🗑</span>` : ''}</td>
   </tr>`).join('') || '<tr><td colspan="10" style="text-align:center; color:var(--muted);">لا توجد سجلات</td></tr>';
   document.getElementById('taxInvFoot').innerHTML = rows.length ? `
     <tr style="font-weight:700; background:var(--input-bg);"><td colspan="4">إجمالي الدخول</td><td>${fmt(S.inG)}</td><td>${fmt(S.inD)}</td><td>${fmt(S.inX)}</td><td>${fmt(S.inT)}</td><td colspan="2"></td></tr>
